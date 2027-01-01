@@ -234,7 +234,7 @@ class SheetMetalCalculatorApp:
 
         hint = tk.Label(
             inner,
-            text="Press Enter to calculate. Radius above 0.25 switches the result set to D, T, and R.",
+            text="Press Enter to move to the next field. When every field is filled, Enter calculates. Radius above 0.25 switches the result set to D, T, and R.",
             bg=self.PANEL,
             fg=self.MUTED,
             font=("Segoe UI", 9),
@@ -337,10 +337,45 @@ class SheetMetalCalculatorApp:
         ).pack(anchor="w", padx=14, pady=(0, 12))
 
     def _bind_events(self):
+        self.thickness_entry.bind("<Return>", lambda _event: self._on_enter(self.thickness_entry))
+        self.radius_entry.bind("<Return>", lambda _event: self._on_enter(self.radius_entry))
+        self.angle_entry.bind("<Return>", lambda _event: self._on_enter(self.angle_entry))
         for entry in (self.thickness_entry, self.radius_entry, self.angle_entry):
-            entry.bind("<Return>", lambda _event: self.calculate_from_form())
             entry.bind("<KeyRelease>", lambda _event: self.draw_bend())
         self.root.bind("<Escape>", lambda _event: self.clear_form())
+
+    def _input_entries(self):
+        return (self.thickness_entry, self.radius_entry, self.angle_entry)
+
+    def _all_fields_filled(self):
+        return all(entry.get().strip() for entry in self._input_entries())
+
+    def _focus_entry(self, entry):
+        entry.focus_set()
+        entry.icursor("end")
+        entry.selection_range(0, "end")
+
+    def _on_enter(self, current_entry):
+        if not current_entry.get().strip():
+            self._show_error("Fill in this field, then press Enter.")
+            self._focus_entry(current_entry)
+            return "break"
+
+        if self._all_fields_filled():
+            self.calculate_from_form()
+            return "break"
+
+        entries = self._input_entries()
+        start = entries.index(current_entry)
+        for entry in entries[start + 1 :] + entries[:start]:
+            if not entry.get().strip():
+                self.status_var.set("Enter the next value, then press Enter.")
+                self.status_label.configure(fg=self.MUTED)
+                self._focus_entry(entry)
+                return "break"
+
+        self._focus_entry(entries[(start + 1) % len(entries)])
+        return "break"
 
     def _parse_optional_float(self, value):
         text = value.strip()
@@ -380,9 +415,10 @@ class SheetMetalCalculatorApp:
         else:
             self.mode_var.set("Standard bend  ·  R ≤ 0.25")
 
-        self.status_var.set("Calculation complete. Change the inputs and calculate again.")
+        self.status_var.set("Calculation complete. Change the inputs and press Enter to calculate again.")
         self.status_label.configure(fg=self.GOOD)
         self.draw_bend()
+        self._focus_entry(self.thickness_entry)
 
     def clear_form(self):
         self.thickness_var.set("")
